@@ -1,38 +1,30 @@
 /**
- * Popup script for AI Page Summarizer
+ * Popup script for AI Page Summarizer (Built-in AI version)
  */
 
 document.addEventListener("DOMContentLoaded", async () => {
   const mainView = document.getElementById("main-view");
-  const settingsView = document.getElementById("settings-view");
   const summarizeBtn = document.getElementById("summarize-btn");
   const extraActions = document.getElementById("extra-actions");
   const copyBtn = document.getElementById("copy-btn");
   const resetBtn = document.getElementById("reset-btn");
-  const settingsBtn = document.getElementById("settings-btn");
-  const backBtn = document.getElementById("back-btn");
-  const saveKeyBtn = document.getElementById("save-key-btn");
-  const apiKeyInput = document.getElementById("api-key-input");
   const pageTitleEl = document.getElementById("page-title");
   const summaryContent = document.getElementById("summary-content");
   const metaStats = document.getElementById("meta-stats");
   const readingTimeEl = document.getElementById("reading-time");
   const wordCountEl = document.getElementById("word-count");
   const statusBar = document.getElementById("status-bar");
+  const modelStatus = document.getElementById("model-status");
 
   let currentTab = null;
 
-  // 1. Initialize
+  // 1. Initialize & Check AI Availability
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     currentTab = tabs[0];
     pageTitleEl.textContent = currentTab.title;
 
-    // Load API key from storage
-    const stored = await chrome.storage.local.get(["gemini_api_key"]);
-    if (stored.gemini_api_key) {
-      apiKeyInput.value = stored.gemini_api_key;
-    }
+    await checkAIAvailability();
 
     // Check for cached summary
     const cacheKey = `summary_${currentTab.url}`;
@@ -44,43 +36,45 @@ document.addEventListener("DOMContentLoaded", async () => {
     console.error("Init error:", err);
   }
 
-  // 2. Navigation
-  settingsBtn.addEventListener("click", () => {
-    mainView.classList.add("hidden");
-    settingsView.classList.remove("hidden");
-  });
-
-  backBtn.addEventListener("click", () => {
-    settingsView.classList.add("hidden");
-    mainView.classList.remove("hidden");
-  });
-
-  // 3. Actions
-  saveKeyBtn.addEventListener("click", async () => {
-    const key = apiKeyInput.value.trim();
-    await chrome.storage.local.set({ gemini_api_key: key });
-    showStatus("Settings saved!");
-    settingsView.classList.add("hidden");
-    mainView.classList.remove("hidden");
-  });
-
-  summarizeBtn.addEventListener("click", async () => {
-    const stored = await chrome.storage.local.get(["gemini_api_key"]);
-    if (!stored.gemini_api_key) {
-      showStatus("Please set your API key in settings first.", true);
+  async function checkAIAvailability() {
+    if (!('ai' in self) || !('summarizer' in ai)) {
+      updateModelStatus("Unsupported", "error");
+      showStatus("Chrome Summarizer API not found. Please use Chrome 129+.", true);
+      summarizeBtn.disabled = true;
       return;
     }
 
+    const availability = await ai.summarizer.availability();
+    if (availability === 'no') {
+      updateModelStatus("Unavailable", "error");
+      showStatus("Built-in AI is not supported on this device.", true);
+      summarizeBtn.disabled = true;
+    } else if (availability === 'after-download') {
+      updateModelStatus("Downloading...", "");
+      showStatus("AI model is being downloaded. Please wait...");
+    } else {
+      updateModelStatus("Ready", "ready");
+    }
+  }
+
+  function updateModelStatus(text, className) {
+    modelStatus.textContent = text;
+    modelStatus.className = "status-badge " + className;
+  }
+
+  // 2. Actions
+  summarizeBtn.addEventListener("click", async () => {
     setLoading(true);
     try {
-      // 1. Send message to content script to extract text
+      // 1. Extract content via content script
       const response = await chrome.tabs.sendMessage(currentTab.id, { action: "extractContent" });
       
       if (!response || !response.content) {
         throw new Error("Could not extract content from this page.");
       }
 
-      // 2. Send content to background for AI summarization
+      // 2. Use Built-in AI to summarize
+      // We call the background script to handle the summarization to ensure it persists if popup closes
       chrome.runtime.sendMessage(
         { action: "summarize", content: response.content, url: currentTab.url },
         (result) => {
@@ -89,7 +83,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             showStatus(result.error, true);
           } else {
             displaySummary(result.summary);
-            // Cache the result
             const cacheKey = `summary_${currentTab.url}`;
             chrome.storage.local.set({ [cacheKey]: result.summary });
           }
@@ -121,15 +114,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   function displaySummary(summaryData) {
     const { summary, readingTime, wordCount } = summaryData;
     
-    // Format summary (markdown-ish bullets to HTML)
+    // Built-in AI often returns markdown. Simple markdown to HTML conversion.
     let formattedHtml = summary
-      .replace(/\n\* /g, "<li>")
-      .replace(/\* /g, "<li>")
-      .split("\n")
-      .map(line => line.startsWith("<li>") ? line : `<p>${line}</p>`)
-      .join("");
+      .split('\n')
+      .map(line => {
+        line = line.trim();
+        if (line.startsWith('* ') || line.startsWith('- ')) {
+          return `<li>${line.substring(2)}</li>`;
+        }
+        return line ? `<p>${line}</p>` : '';
+      })
+      .join('');
     
-    if (formattedHtml.includes("<li>")) {
+    if (formattedHtml.includes('<li>')) {
       formattedHtml = `<ul>${formattedHtml}</ul>`;
     }
 
@@ -140,14 +137,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     metaStats.classList.remove("hidden");
     extraActions.classList.remove("hidden");
     summarizeBtn.classList.add("hidden");
-    showStatus("Summary generated.");
+    showStatus("Summary generated locally.");
   }
 
   function setLoading(isLoading) {
     if (isLoading) {
       summarizeBtn.disabled = true;
-      summarizeBtn.innerHTML = '<div class="loading-spinner"></div><span>Summarizing...</span>';
-      statusBar.textContent = "Connecting to Gemini AI...";
+      summarizeBtn.innerHTML = '<div class="loading-spinner"></div><span>Summarizing Locally...</span>';
+      statusBar.textContent = "AI is thinking...";
     } else {
       summarizeBtn.disabled = false;
       summarizeBtn.innerHTML = '<span>Summarize Page</span>';
@@ -160,6 +157,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     setTimeout(() => {
       statusBar.textContent = "Ready";
       statusBar.style.color = "#94a3b8";
-    }, 3000);
+    }, 4000);
   }
 });

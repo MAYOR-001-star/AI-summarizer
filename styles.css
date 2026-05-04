@@ -46,19 +46,24 @@ h1 {
   -webkit-text-fill-color: transparent;
 }
 
-.btn-icon {
+.status-badge {
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
-  color: var(--text-primary);
-  padding: 0.5rem;
-  border-radius: 0.75rem;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  color: var(--text-secondary);
+  padding: 0.25rem 0.75rem;
+  border-radius: 2rem;
+  font-size: 0.75rem;
+  font-weight: 500;
 }
 
-.btn-icon:hover {
-  background: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
+.status-badge.ready {
+  color: var(--accent);
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.status-badge.error {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.3);
 }
 
 /* Main UI */
@@ -160,33 +165,6 @@ h1 {
 
 .btn-secondary:hover {
   background: var(--glass-bg);
-}
-
-/* Settings */
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-label {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-input {
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid var(--glass-border);
-  color: var(--text-primary);
-  padding: 0.75rem;
-  border-radius: 0.5rem;
-  outline: none;
-  transition: border-color 0.2s ease;
-}
-
-input:focus {
-  border-color: var(--primary);
 }
 
 /* Animations & Loading */

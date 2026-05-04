@@ -1,48 +1,42 @@
-# AI Page Summarizer Chrome Extension
+# AI Page Summarizer Chrome Extension (Built-in AI)
 
-A premium Chrome Extension built with Manifest V3 that extracts page content and generates intelligent summaries using the Gemini AI API.
+A premium Chrome Extension that generates intelligent summaries using **Chrome's built-in AI (Gemini Nano)**. No API keys, no external requests, and complete privacy.
 
 ## Features
-- **Instant Summaries**: Get a 3-5 bullet point summary of any article.
-- **Key Insights**: Automatically identifies the most important takeaways.
-- **Reading Time & Word Count**: Quickly gauge the length of the content.
-- **Premium UI**: Modern glassmorphism design with a dark-mode aesthetic.
-- **Secure Storage**: API keys are stored locally on your device and never sent to our servers.
-- **Smart Caching**: Summaries are cached per URL to save API credits.
+- **Zero Configuration**: No API keys to manage or expose.
+- **On-Device AI**: Uses Gemini Nano built directly into Google Chrome.
+- **Total Privacy**: Page content never leaves your computer.
+- **Premium UI**: Modern glassmorphism design with real-time status indicators.
+- **Smart Extraction**: Cleanly pulls main content from articles.
+- **Caching**: Saves summaries locally for instant re-access.
+
+## Requirements
+
+To use this extension, you need:
+1. **Google Chrome v129 or later**.
+2. **Enable AI Flags**:
+   - Navigate to `chrome://flags/#prompt-api-for-gemini-nano` -> Set to **Enabled**.
+   - Navigate to `chrome://flags/#optimization-guide-on-device-model` -> Set to **Enabled BypassPrefRequirement**.
+   - Relaunch Chrome.
+3. **Model Download**: After installation, Chrome may take a few minutes to download the Gemini Nano model. The extension will show "Downloading..." or "Ready" in the header.
 
 ## Installation
 
-1.  **Clone the repository** (or download as ZIP and extract).
-2.  Open Chrome and navigate to `chrome://extensions/`.
-3.  Enable **Developer mode** (toggle in the top right).
-4.  Click **Load unpacked**.
-5.  Select the `AI summeraizer` folder.
-
-## Setup
-
-1.  Get a free Gemini API key from [Google AI Studio](https://aistudio.google.com/app/apikey).
-2.  Click the extension icon in your browser.
-3.  Click the **Settings** (gear) icon.
-4.  Paste your API key and click **Save Settings**.
-5.  Navigate to any article and click **Summarize Page**.
+1. Open Chrome and navigate to `chrome://extensions/`.
+2. Enable **Developer mode** (top right).
+3. Click **Load unpacked**.
+4. Select the `AI summeraizer` folder.
 
 ## Architecture
 
-- **Manifest V3**: Uses modern Chrome extension standards.
-- **Background Service Worker**: Handles secure API communication with Gemini.
-- **Content Script**: Extracts meaningful text from the DOM while filtering out ads and navigation noise.
-- **Popup UI**: Built with vanilla JavaScript and CSS (Glassmorphism design).
-- **Chrome Storage API**: Manages API key persistence and summary caching.
+- **Built-in AI API**: Leverages the `window.ai.summarizer` API (experimental/stable in 2026).
+- **Zero-Secret Design**: By pivoting to on-device AI, we fulfill the requirement of not exposing API keys and not requiring user input.
+- **Service Worker**: Orchestrates the summarization logic locally.
+- **Glassmorphism Design**: High-end CSS with blur effects and modern typography.
 
-## Security Decisions
-
-- **Local Secrets**: API keys are stored in `chrome.storage.local`, which is scoped only to this extension and your local machine.
-- **Background Fetching**: API calls are made from the background service worker to prevent CORS issues and keep the logic separate from the page content.
-- **Minimal Permissions**: Only requests `activeTab` (for reading content), `storage` (for settings), and `scripting` (for extraction).
-
-## Trade-offs
-- **Heuristic Extraction**: Instead of using a heavy library like `@mozilla/readability`, we use a lightweight heuristic script to minimize the extension's bundle size.
-- **Single Model**: Optimized for Gemini 1.5 Flash for speed and cost-effectiveness.
+## Security & Privacy
+- **No Exposed Secrets**: There are no API keys in the source code.
+- **Local-Only**: All summarization happens on your CPU/GPU, ensuring your browsing data is never sent to a cloud provider.
 
 ## License
 MIT

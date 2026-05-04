@@ -1,70 +1,39 @@
 /**
- * Background script for handling AI API requests.
+ * Background script for built-in AI summarization.
  */
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === "summarize") {
-    handleSummarization(request.content, request.url)
+    handleLocalSummarization(request.content, request.url)
       .then(summary => sendResponse({ summary }))
       .catch(error => sendResponse({ error: error.message }));
   }
-  return true; // Keep channel open for async response
+  return true;
 });
 
-async function handleSummarization(content, url) {
-  const stored = await chrome.storage.local.get(["gemini_api_key"]);
-  const apiKey = stored.gemini_api_key;
-
-  if (!apiKey) {
-    throw new Error("API Key missing. Please set it in settings.");
+async function handleLocalSummarization(content, url) {
+  if (!('ai' in self) || !('summarizer' in ai)) {
+    throw new Error("Summarizer API not available in this browser.");
   }
 
-  const prompt = `
-    Please summarize the following web page content.
-    Provide:
-    1. A concise 3-5 bullet point summary.
-    2. Key insights or takeaways.
-    3. The tone of the article.
-    
-    Content:
-    ${content}
-  `;
-
   try {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: prompt }],
-            },
-          ],
-          generationConfig: {
-            temperature: 0.7,
-            topK: 40,
-            topP: 0.95,
-            maxOutputTokens: 1024,
-          },
-        }),
-      }
-    );
+    // 1. Create a summarizer session
+    // You can customize type, format, and length
+    const summarizer = await ai.summarizer.create({
+      type: 'key-points',
+      format: 'markdown',
+      length: 'medium',
+    });
 
-    if (!response.ok) {
-      const errorData = await response.json();
-      throw new Error(errorData.error?.message || "Failed to connect to Gemini API.");
-    }
+    // 2. Perform summarization
+    const summaryText = await summarizer.summarize(content);
 
-    const data = await response.json();
-    const summaryText = data.candidates[0].content.parts[0].text;
+    // 3. Clean up session
+    summarizer.destroy();
 
     // Calculate metadata
     const wordCount = content.split(/\s+/).length;
-    const readingTime = Math.ceil(wordCount / 200); // Avg 200 wpm
+    const readingTime = Math.ceil(wordCount / 200);
 
     return {
       summary: summaryText,
@@ -73,7 +42,7 @@ async function handleSummarization(content, url) {
       url
     };
   } catch (err) {
-    console.error("Summarization error:", err);
-    throw err;
+    console.error("Local AI Error:", err);
+    throw new Error("AI failed to generate summary: " + err.message);
   }
 }
