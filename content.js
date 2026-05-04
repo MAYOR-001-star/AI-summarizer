@@ -1,56 +1,52 @@
 /**
- * Content script to extract meaningful text from the webpage.
+ * Content script for extracting page content.
  */
 
-function extractContent() {
-  // Remove unwanted elements
-  const selectorsToRemove = [
-    'nav', 'footer', 'header', 'aside', 'script', 'style', 'noscript',
-    '.ads', '.advertisement', '.social-share', '.comments', '#comments'
-  ];
-  
-  const clone = document.body.cloneNode(true);
-  selectorsToRemove.forEach(selector => {
-    clone.querySelectorAll(selector).forEach(el => el.remove());
-  });
-
-  // Try to find the main content
-  const mainSelectors = ['article', 'main', '[role="main"]', '.post-content', '.article-content'];
-  let mainElement = null;
-  
-  for (const selector of mainSelectors) {
-    mainElement = clone.querySelector(selector);
-    if (mainElement) break;
-  }
-
-  // Fallback: Find the element with the most paragraph text
-  if (!mainElement) {
-    let maxTextLen = 0;
-    const containers = clone.querySelectorAll('div, section');
-    containers.forEach(container => {
-      const pTags = container.querySelectorAll('p');
-      let textLen = 0;
-      pTags.forEach(p => textLen += p.innerText.length);
-      if (textLen > maxTextLen) {
-        maxTextLen = textLen;
-        mainElement = container;
-      }
-    });
-  }
-
-  // Final fallback
-  const content = mainElement ? mainElement.innerText : clone.innerText;
-  
-  // Clean up whitespace
-  return content.replace(/\s+/g, ' ').trim().substring(0, 10000); // Limit to 10k chars for API
-}
-
-// Listen for messages from the popup/background
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-  if (request.action === "extractText") {
-    const text = extractContent();
-    const title = document.title;
-    sendResponse({ text, title });
+  if (request.action === "extractContent") {
+    const content = extractMainContent();
+    sendResponse({ content });
   }
   return true;
 });
+
+function extractMainContent() {
+  // Try to find the main article content
+  const selectors = [
+    'article',
+    'main',
+    '.post-content',
+    '.article-content',
+    '#content',
+    '.content'
+  ];
+
+  let mainElement = null;
+  for (const selector of selectors) {
+    mainElement = document.querySelector(selector);
+    if (mainElement) break;
+  }
+
+  // If no main element found, use body but filter out noise
+  const root = mainElement || document.body;
+  
+  // Clone to avoid modifying the actual page
+  const clone = root.cloneNode(true);
+
+  // Remove scripts, styles, nav, footer, etc.
+  const noise = clone.querySelectorAll('script, style, nav, footer, header, aside, .comments, .sidebar, .ad, [role="complementary"]');
+  noise.forEach(el => el.remove());
+
+  // Get text and clean it up
+  let text = clone.innerText || clone.textContent;
+  
+  // Basic cleaning: remove extra whitespace
+  text = text.replace(/\s+/g, ' ').trim();
+
+  // Limit text length to avoid token limits (approx 10k characters)
+  if (text.length > 15000) {
+    text = text.substring(0, 15000) + "... [truncated]";
+  }
+
+  return text;
+}
